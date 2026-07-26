@@ -1,17 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
 <project xmlns="https://maven.apache.org/POM/4.0.0"
          xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="https://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="https://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
 
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.asbestosstar</groupId>
     <artifactId>tlmodloader</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
 
     <name>TLModLoader</name>
     <description>TLauncher ModLoader description</description>
     <url>https://github.com/Asbestosstar/tlmodloader</url>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <maven.compiler.release>17</maven.compiler.release>
+
+        <!-- Skip Maven tests because Gradle performs the real build. -->
+        <maven.test.skip>true</maven.test.skip>
+
+        <!-- Gradle-produced files. -->
+        <gradle.libs.directory>
+            ${project.basedir}/build/libs
+        </gradle.libs.directory>
+
+        <gradle.main.jar>
+            ${gradle.libs.directory}/${project.artifactId}-${project.version}.jar
+        </gradle.main.jar>
+
+        <gradle.sources.jar>
+            ${gradle.libs.directory}/${project.artifactId}-${project.version}-sources.jar
+        </gradle.sources.jar>
+
+        <gradle.javadoc.jar>
+            ${gradle.libs.directory}/${project.artifactId}-${project.version}-javadoc.jar
+        </gradle.javadoc.jar>
+    </properties>
 
     <licenses>
         <license>
@@ -32,87 +62,187 @@
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/Asbestosstar/tlmodloader.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com:Asbestosstar/tlmodloader.git</developerConnection>
-        <url>https://github.com/Asbestosstar/tlmodloader</url>
+        <connection>
+            scm:git:https://github.com/Asbestosstar/tlmodloader.git
+        </connection>
+
+        <developerConnection>
+            scm:git:ssh://git@github.com:Asbestosstar/tlmodloader.git
+        </developerConnection>
+
+        <url>
+            https://github.com/Asbestosstar/tlmodloader
+        </url>
+
         <tag>HEAD</tag>
     </scm>
 
-      <build>
-        <!-- Force Maven to ignore the src folder entirely by pointing to a non-existent directory -->
-        <sourceDirectory>src/main/java/ignore</sourceDirectory>
-        
+    <build>
+
+        <!--
+            Prevent Maven from compiling the real Gradle source tree.
+            Maven is being used only for signing and publishing.
+        -->
+        <sourceDirectory>
+            ${project.basedir}/src/main/java/ignore
+        </sourceDirectory>
+
+        <finalName>
+            ${project.artifactId}-${project.version}
+        </finalName>
+
         <plugins>
-            <!-- Explicitly set Java 17 and skip compilation -->
+
+            <!-- Skip Maven Java compilation. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
+
                 <configuration>
-                    <skip>true</skip>
+                    <skipMain>true</skipMain>
                     <release>17</release>
                 </configuration>
             </plugin>
 
-            <!-- Skip Maven's default jar packaging to prevent overwriting with an empty jar -->
+            <!--
+                Maven must first create and register a normal primary JAR.
+
+                The AntRun execution below overwrites this placeholder with
+                the real Gradle/Loom production JAR.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.4.1</version>
+
                 <configuration>
-                    <skipIfEmpty>true</skipIfEmpty>
+                    <!-- Do not skip creation just because Maven has no classes. -->
+                    <skipIfEmpty>false</skipIfEmpty>
+                    <forceCreation>true</forceCreation>
                 </configuration>
             </plugin>
 
-            <!-- Attach the Gradle-built jar -->
-             <!-- Attach the Gradle-built jar -->
+            <!--
+                Validate the Gradle output and replace Maven's primary JAR
+                with the real Gradle/Loom JAR.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+
+                <executions>
+                    <execution>
+                        <id>replace-main-jar-with-gradle-jar</id>
+                        <phase>package</phase>
+
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+
+                        <configuration>
+                            <target>
+
+                                <!-- Check the main Gradle JAR. -->
+                                <available
+                                        file="${gradle.main.jar}"
+                                        property="gradle.main.jar.exists"/>
+
+                                <fail
+                                        unless="gradle.main.jar.exists"
+                                        message="Gradle main JAR is missing: ${gradle.main.jar}. Run ./gradlew clean build first."/>
+
+                                <!-- Check the Gradle sources JAR. -->
+                                <available
+                                        file="${gradle.sources.jar}"
+                                        property="gradle.sources.jar.exists"/>
+
+                                <fail
+                                        unless="gradle.sources.jar.exists"
+                                        message="Gradle sources JAR is missing: ${gradle.sources.jar}. Run ./gradlew clean build first."/>
+
+                                <!-- Check the Gradle Javadoc JAR. -->
+                                <available
+                                        file="${gradle.javadoc.jar}"
+                                        property="gradle.javadoc.jar.exists"/>
+
+                                <fail
+                                        unless="gradle.javadoc.jar.exists"
+                                        message="Gradle Javadoc JAR is missing: ${gradle.javadoc.jar}. Run ./gradlew clean build first."/>
+
+                                <!--
+                                    Overwrite Maven's primary artifact.
+
+                                    Source:
+                                    build/libs/tlmodloader-1.0.0.jar
+
+                                    Destination:
+                                    target/tlmodloader-1.0.0.jar
+                                -->
+                                <copy
+                                        file="${gradle.main.jar}"
+                                        tofile="${project.build.directory}/${project.build.finalName}.jar"
+                                        overwrite="true"
+                                        verbose="true"/>
+
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Attach the Gradle-produced sources and Javadoc JARs. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.6.0</version>
+                <version>3.6.1</version>
+
                 <executions>
                     <execution>
-                        <id>attach-gradle-jar</id>
+                        <id>attach-gradle-secondary-artifacts</id>
                         <phase>package</phase>
+
                         <goals>
                             <goal>attach-artifact</goal>
                         </goals>
+
                         <configuration>
                             <artifacts>
+
                                 <artifact>
-                                    <file>build/libs/tlmodloader-1.0.0.jar</file>
-                                    <type>jar</type>
-                                    <!-- Added classifier to prevent ID conflict with the POM -->
-                                    <classifier>all</classifier> 
-                                </artifact>
-                                <artifact>
-                                    <file>build/libs/tlmodloader-1.0.0-sources.jar</file>
+                                    <file>${gradle.sources.jar}</file>
                                     <type>jar</type>
                                     <classifier>sources</classifier>
                                 </artifact>
+
                                 <artifact>
-                                    <file>build/libs/tlmodloader-1.0.0-javadoc.jar</file>
+                                    <file>${gradle.javadoc.jar}</file>
                                     <type>jar</type>
                                     <classifier>javadoc</classifier>
                                 </artifact>
+
                             </artifacts>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
 
-            <!-- Sign with your system GPG -->
+            <!-- Sign the primary JAR, sources JAR, Javadoc JAR and POM. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>
                 <version>3.2.7</version>
+
                 <executions>
                     <execution>
                         <id>sign-artifacts</id>
                         <phase>verify</phase>
+
                         <goals>
                             <goal>sign</goal>
                         </goals>
+
                         <configuration>
                             <gpgArguments>
                                 <arg>--pinentry-mode</arg>
@@ -123,19 +253,25 @@
                 </executions>
             </plugin>
 
-            <!-- Publish to Sonatype Central Portal -->
+            <!-- Publish to the Sonatype Central Portal. -->
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
                 <version>0.10.0</version>
+
                 <extensions>true</extensions>
+
                 <configuration>
                     <publishingServerId>central</publishingServerId>
+
                     <autoPublish>true</autoPublish>
                     <waitUntil>published</waitUntil>
+
                     <skipDefaultDeploy>true</skipDefaultDeploy>
                 </configuration>
             </plugin>
+
         </plugins>
     </build>
+
 </project>

@@ -27,10 +27,12 @@ repositories {
     tlauncherRepos.each { repoUrl ->
         ivy {
             url = repoUrl
+
             patternLayout {
                 artifact "2.9369/dependencies/[artifact].[ext]"
                 artifact "2.9369/[artifact].[ext]"
             }
+
             metadataSources {
                 artifact()
             }
@@ -46,9 +48,15 @@ configurations {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation group: 'tlauncher', name: 'original-TLauncher-2.9369', version: '2.9369'
 
-    tlauncherSourceInput group: 'tlauncher', name: 'original-TLauncher-2.9369', version: '2.9369'
+    implementation group: 'tlauncher',
+            name: 'original-TLauncher-2.9369',
+            version: '2.9369'
+
+    tlauncherSourceInput group: 'tlauncher',
+            name: 'original-TLauncher-2.9369',
+            version: '2.9369'
+
     vineflower "org.vineflower:vineflower:1.11.1"
 
     implementation("net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7")
@@ -148,24 +156,39 @@ dependencies {
 jar {
     from sourceSets.main.output
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
     manifest {
-        attributes('Main-Class': 'com.asbestosstar.tlmodloader.installer.TLModLoaderInstaller')
+        attributes(
+                'Main-Class':
+                        'com.asbestosstar.tlmodloader.installer.TLModLoaderInstaller'
+        )
     }
+
     exclude 'javafx/**'
 }
 
 processResources {
     inputs.property "version", project.version
-    filesMatching("*.json") { expand "version": project.version }
+    filteringCharset = "UTF-8"
+
+    filesMatching("*.json") {
+        filter { String line ->
+            line.replace(
+                    '${version}',
+                    project.version.toString()
+            )
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 17
+    options.release = 17
 }
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+
     withSourcesJar()
     withJavadocJar()
 }
@@ -208,9 +231,15 @@ publishing {
                 }
 
                 scm {
-                    connection = 'scm:git:https://github.com/Asbestosstar/tlmodloader.git'
-                    developerConnection = 'scm:git:ssh://git@github.com:Asbestosstar/tlmodloader.git'
-                    url = 'https://github.com/Asbestosstar/tlmodloader'
+                    connection =
+                            'scm:git:https://github.com/Asbestosstar/tlmodloader.git'
+
+                    developerConnection =
+                            'scm:git:ssh://git@github.com:Asbestosstar/tlmodloader.git'
+
+                    url =
+                            'https://github.com/Asbestosstar/tlmodloader'
+
                     tag = 'HEAD'
                 }
             }
