@@ -27,13 +27,15 @@ The goal is to provide a simple but powerful API that allows developers to exten
 
 ## Step 1
 
-Download the latest TLModLoader release.
+Download `tlmodloader-<version>.jar` from the [latest GitHub release](https://github.com/TLauncherModding/tlmodloader/releases/latest).
 
-Run:
+Run the downloaded JAR, replacing `<version>` with the release version:
 
 ```bash
-java -jar tlmodloader.jar
+java -jar 'tlmodloader-<version>.jar'
 ```
+
+For maintainers: push a `v<version>` tag matching `mod_version` in `gradle.properties`. GitHub Actions builds the wrapper, runs the classloader smoke test, and publishes the versioned JAR. Keep its filename unchanged: TLModded Starter downloads it directly.
 
 ---
 

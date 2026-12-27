@@ -18,9 +18,9 @@ rootProject.name = 'tlmodloader'
 
 nmcpSettings {
     centralPortal {
-        username = providers.gradleProperty('centralPortalUsername')
+        username = providers.gradleProperty('centralPortalUsername').filter { !it.isBlank() }
                 .orElse(providers.environmentVariable('CENTRAL_PORTAL_USERNAME')).getOrNull()
-        password = providers.gradleProperty('centralPortalPassword')
+        password = providers.gradleProperty('centralPortalPassword').filter { !it.isBlank() }
                 .orElse(providers.environmentVariable('CENTRAL_PORTAL_PASSWORD')).getOrNull()
     }
 }
