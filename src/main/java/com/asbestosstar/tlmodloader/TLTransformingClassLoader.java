@@ -27,7 +27,7 @@ final class TLTransformingClassLoader extends URLClassLoader {
 
 	@Override
 	protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-		if (isShared(name) || (!splitClasspath && !name.startsWith("org.tlauncher.tlauncher."))) {
+		if (isShared(name) || (!splitClasspath && !name.startsWith("org.tlauncher."))) {
 			return super.loadClass(name, resolve);
 		}
 		synchronized (getClassLoadingLock(name)) {
