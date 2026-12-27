@@ -1,0 +1,57 @@
+name: Publish TLModLoader GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify release tag
+        id: release
+        shell: bash
+        run: |
+          version=$(awk -F= '$1 == "mod_version" {print $2}' gradle.properties)
+          if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Release tag must match mod_version in gradle.properties." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build and run launcher classloader smoke test
+        run: bash ./gradlew jar splitClasspathSmoke --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loader-release-jar
+          path: build/libs/tlmodloader-${{ steps.release.outputs.version }}.jar
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: loader-release-jar
+      - name: Create GitHub release with wrapper JAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" "tlmodloader-${GITHUB_REF_NAME#v}.jar" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

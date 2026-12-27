@@ -258,3 +258,13 @@ signing {
     useGpgCmd()
     sign publishing.publications.mavenJava
 }
+
+// Verify launcher class identity without installing or starting TLauncher.
+tasks.register('splitClasspathSmoke', Exec) {
+    group = 'verification'
+    description = 'Runs the launcher classloader regression fixture.'
+    dependsOn tasks.named('classes')
+    doFirst {
+        commandLine 'sh', file('src/test/split-classpath-smoke.sh'), sourceSets.main.runtimeClasspath.asPath
+    }
+}
