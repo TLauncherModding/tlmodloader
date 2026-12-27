@@ -15,7 +15,12 @@ import java.util.regex.Pattern;
 
 public class TLLaunchWrapper {
 	private static final String TL_MAIN_CLASS = "org.tlauncher.tlauncher.rmo.TLauncher";
-	private static final File MODS_DIR = new File("mods");
+	private static final File MODS_DIR = new File("mods").getAbsoluteFile();
+
+	/** Returns the directory used to discover TLauncher mods for this launch. */
+	public static Path getModsDirectory() {
+		return MODS_DIR.toPath();
+	}
 	private static final File CACHE_DIR = new File(".tlmodcache");
 
 	public static void main(String[] args) throws Exception {

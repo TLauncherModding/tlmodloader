@@ -12,18 +12,22 @@ public final class TLLocalization {
 
 	static {
 		builtin("en", "File", "About TLauncher Modding",
-				"TLModLoader loads mods for TLauncher itself, not Minecraft.\nMods can add launcher features, change behavior with Mixins, and expose launcher code with access wideners.");
+				"TLModLoader loads mods for TLauncher itself, not Minecraft.\nMods can add launcher features, change behavior with Mixins, and expose launcher code with access wideners.",
+				"Open TLModLoader Mods Folder", "Could not open the mods folder automatically. Open this path manually:");
 		builtin("es", "Archivo", "Acerca de los mods de TLauncher",
-				"TLModLoader carga mods para TLauncher, no para Minecraft.\nLos mods pueden añadir funciones, cambiar el comportamiento con Mixins y ampliar el acceso al código con Access Wideners.");
+				"TLModLoader carga mods para TLauncher, no para Minecraft.\nLos mods pueden añadir funciones, cambiar el comportamiento con Mixins y ampliar el acceso al código con Access Wideners.",
+				"Abrir la carpeta de mods de TLModLoader", "No se pudo abrir la carpeta de mods automáticamente. Abre esta ruta manualmente:");
 		builtin("ru", "Файл", "О модификациях TLauncher",
-				"TLModLoader загружает моды для самого TLauncher, а не для Minecraft.\nМоды могут добавлять функции, менять поведение лаунчера с помощью Mixins и открывать доступ к его коду с помощью Access Wideners.");
+				"TLModLoader загружает моды для самого TLauncher, а не для Minecraft.\nМоды могут добавлять функции, менять поведение лаунчера с помощью Mixins и открывать доступ к его коду с помощью Access Wideners.",
+				"Открыть папку модов TLModLoader", "Не удалось открыть папку модов автоматически. Откройте этот путь вручную:");
 	}
 
 	private TLLocalization() { }
 
-	private static void builtin(String language, String file, String about, String description) {
+	private static void builtin(String language, String file, String about, String description, String openMods, String openModsFailed) {
 		TEXT.put(language, Map.of("tlmodloader:file", file, "tlmodloader:about", about,
-				"tlmodloader:about.description", description));
+				"tlmodloader:about.description", description, "tlmodloader:about.openMods", openMods,
+				"tlmodloader:about.openModsFailed", openModsFailed));
 	}
 
 	/** Registers translations for a language tag such as {@code en} or {@code es-MX}. Use {@code modid:key} keys. */

@@ -1,16 +1,24 @@
 package com.asbestosstar.tlmodloader.api;
 
+import com.asbestosstar.tlmodloader.TLLaunchWrapper;
+import java.awt.BorderLayout;
+import java.awt.Desktop;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 /** Contributions to TLModLoader's File menu. */
@@ -82,8 +90,32 @@ public final class TLMenu {
 	}
 
 	private static void showAbout() {
-		JOptionPane.showMessageDialog(launcher.get(), TLLocalization.translate("tlmodloader:about.description"),
+		JFrame frame = launcher.get();
+		JButton open = new JButton(TLLocalization.translate("tlmodloader:about.openMods"));
+		open.addActionListener(event -> openModsDirectory(open));
+		JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 0, 0));
+		actions.add(open);
+		JPanel panel = new JPanel(new BorderLayout(0, 10));
+		panel.add(actions, BorderLayout.CENTER);
+		JOptionPane.showMessageDialog(frame, new Object[] { TLLocalization.translate("tlmodloader:about.description"), panel },
 				TLLocalization.translate("tlmodloader:about"), JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	private static void openModsDirectory(JButton parent) {
+		Path directory = TLLaunchWrapper.getModsDirectory();
+		try {
+			Files.createDirectories(directory);
+			if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+				throw new UnsupportedOperationException("Desktop file opening is unavailable");
+			}
+			Desktop.getDesktop().open(directory.toFile());
+		} catch (IOException | UnsupportedOperationException | IllegalArgumentException | SecurityException ex) {
+			javax.swing.JTextField path = new javax.swing.JTextField(directory.toString(), 36);
+			path.setEditable(false);
+			JOptionPane.showMessageDialog(parent,
+					new Object[] { TLLocalization.translate("tlmodloader:about.openModsFailed"), path },
+					TLLocalization.translate("tlmodloader:about"), JOptionPane.WARNING_MESSAGE);
+		}
 	}
 
 	private static void onEdt(Runnable action) {
