@@ -7,8 +7,11 @@ import org.spongepowered.asm.mixin.Mixins;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.net.URL;
-import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class TLLaunchWrapper {
 	private static final String TL_MAIN_CLASS = "org.tlauncher.tlauncher.rmo.TLauncher";
@@ -16,6 +19,27 @@ public class TLLaunchWrapper {
 	private static final File CACHE_DIR = new File(".tlmodcache");
 
 	public static void main(String[] args) throws Exception {
+		var mods = prepare();
+		// 6. Trigger Mod Entrypoints
+		for (ModContainer mod : mods) {
+			for (String entrypoint : mod.getEntrypoints()) {
+				System.out.println("[TLModLoader] Invoking mod entrypoint: " + entrypoint);
+				Class<?> clazz = Class.forName(entrypoint, false, targetClassLoader);
+				Method initMethod = clazz.getDeclaredMethod("init");
+				initMethod.invoke(null);
+			}
+		}
+
+		System.out.println("[TLModLoader] Handing control over to TLauncher...");
+
+		// 7. Launch actual TLauncher using the transforming class loader
+		String mainClass = System.getProperty("tlmodloader.launcherMainClass", TL_MAIN_CLASS);
+		Class<?> tlauncherClass = Class.forName(mainClass, true, targetClassLoader);
+		Method mainMethod = tlauncherClass.getMethod("main", String[].class);
+		mainMethod.invoke(null, (Object) args);
+	}
+
+	static List<ModContainer> prepare() throws Exception {
 		System.out.println("[TLModLoader] Initialising TLauncher Mod Loader...");
 
 		CACHE_DIR.mkdirs();
@@ -26,20 +50,17 @@ public class TLLaunchWrapper {
 		// 1. Discover mods
 		List<ModContainer> mods = ModDiscoverer.discoverMods(MODS_DIR);
 
-		// 2. Add mod classpaths to the SYSTEM classloader directly
-		// We CANNOT use a custom URLClassLoader here because it creates a new "unnamed
-		// module",
-		// which breaks JavaFX and other libraries that rely on
-		// --add-opens=...=ALL-UNNAMED JVM args.
-		ClassLoader sysClassLoader = ClassLoader.getSystemClassLoader();
-
+		// Define launcher classes through the loader that applies the transforms.
+		String launcherClasspath = System.getProperty("tlmodloader.launcherClasspath");
+		List<URL> modUrls = new ArrayList<>();
+		addClasspath(modUrls, "tlmodloader.launcherClasspath");
 		for (ModContainer mod : mods) {
-			for (URL url : mod.getAllClasspathUrls()) {
-				addUrlToSystemClassLoader(sysClassLoader, url);
-			}
+			modUrls.addAll(mod.getAllClasspathUrls());
 		}
-
-		System.out.println("[TLModLoader] Mod classpaths injected into system classloader.");
+		addClasspath(modUrls, "tlmodloader.libraryClasspath");
+		targetClassLoader = new TLTransformingClassLoader(modUrls.toArray(URL[]::new),
+				TLLaunchWrapper.class.getClassLoader(), launcherClasspath != null);
+		Thread.currentThread().setContextClassLoader(targetClassLoader);
 
 		// 3. Prepare Access Wideners and Coremods
 		for (ModContainer mod : mods) {
@@ -54,6 +75,10 @@ public class TLLaunchWrapper {
 		TLMixinBootstrap.init();
 
 		// 5. Register Mixin Configs
+		String frameClass = "org.tlauncher.tlauncher.ui.TLauncherFrame";
+		if (targetClassLoader.classResource(frameClass, frameClass.replace('.', '/') + ".class") != null) {
+			Mixins.addConfiguration("tlmodloader.menu.mixins.json");
+		}
 		for (ModContainer mod : mods) {
 			for (String mixinConfig : mod.getMixins()) {
 				System.out.println("[TLModLoader] Registering Mixin config: " + mixinConfig);
@@ -61,53 +86,24 @@ public class TLLaunchWrapper {
 			}
 		}
 
-		// 6. Trigger Mod Entrypoints
-		for (ModContainer mod : mods) {
-			for (String entrypoint : mod.getEntrypoints()) {
-				System.out.println("[TLModLoader] Invoking mod entrypoint: " + entrypoint);
-				Class<?> clazz = Class.forName(entrypoint, false, sysClassLoader);
-				Method initMethod = clazz.getDeclaredMethod("init");
-				initMethod.invoke(null);
-			}
-		}
-
-		System.out.println("[TLModLoader] Handing control over to TLauncher...");
-
-		// 7. Launch actual TLauncher using the system class loader
-		Class<?> tlauncherClass = Class.forName(TL_MAIN_CLASS, true, sysClassLoader);
-		Method mainMethod = tlauncherClass.getMethod("main", String[].class);
-		mainMethod.invoke(null, (Object) args);
+		return mods;
 	}
 
-	/**
-	 * Uses reflection to invoke
-	 * AppClassLoader.appendToClassPathForInstrumentation(URL) This is the standard
-	 * Java 9+ workaround to add jars to the system classpath at runtime.
-	 */
-	private static void addUrlToSystemClassLoader(ClassLoader classLoader, URL url) {
-		try {
-			// Java 9+ AppClassLoader method
-			Method addMethod = classLoader.getClass().getDeclaredMethod("appendToClassPathForInstrumentation",
-					URL.class);
-			addMethod.setAccessible(true);
-			addMethod.invoke(classLoader, url);
-		} catch (NoSuchMethodException e) {
-			// Fallback for Java 8 or if running in an IDE
-			try {
-				if (classLoader instanceof URLClassLoader) {
-					Method addMethod = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
-					addMethod.setAccessible(true);
-					addMethod.invoke(classLoader, url);
-				} else {
-					System.err.println("[TLModLoader] Cannot add URL to classpath (Unsupported ClassLoader): " + url);
-				}
-			} catch (Exception ex) {
-				System.err.println("[TLModLoader] Failed to add URL to classpath: " + url);
-				ex.printStackTrace();
+	private static void addClasspath(List<URL> urls, String property) throws Exception {
+		String classpath = System.getProperty(property);
+		if (classpath == null || classpath.isEmpty()) return;
+		for (String entry : classpath.split(Pattern.quote(File.pathSeparator), -1)) {
+			Path path = Path.of(entry).toAbsolutePath().normalize();
+			if (entry.isBlank() || (!Files.isRegularFile(path) && !Files.isDirectory(path))) {
+				throw new IllegalArgumentException("Invalid " + property + " entry: " + entry);
 			}
-		} catch (Exception e) {
-			System.err.println("[TLModLoader] Failed to add URL to classpath: " + url);
-			e.printStackTrace();
+			urls.add(path.toUri().toURL());
 		}
+	}
+
+	private static TLTransformingClassLoader targetClassLoader;
+
+	static TLTransformingClassLoader getTargetClassLoader() {
+		return targetClassLoader;
 	}
 }

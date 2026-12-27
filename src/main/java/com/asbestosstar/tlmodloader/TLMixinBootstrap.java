@@ -43,7 +43,7 @@ public class TLMixinBootstrap {
 	}
 
 	public static void applyAccessWideners(List<String> awFiles) {
-		ClassLoader classLoader = TLLaunchWrapper.class.getClassLoader();
+		ClassLoader classLoader = TLLaunchWrapper.getTargetClassLoader();
 
 		for (String awPath : awFiles) {
 			try (InputStream is = classLoader.getResourceAsStream(awPath)) {
@@ -65,7 +65,7 @@ public class TLMixinBootstrap {
 
 	public static void registerCoremod(String className) {
 		try {
-			Class<?> coremodClass = Class.forName(className, true, TLLaunchWrapper.class.getClassLoader());
+			Class<?> coremodClass = Class.forName(className, true, TLLaunchWrapper.getTargetClassLoader());
 			Object instance = coremodClass.getDeclaredConstructor().newInstance();
 
 			if (instance instanceof ICoremodTransformer) {
@@ -84,11 +84,12 @@ public class TLMixinBootstrap {
 		}
 
 		// Step 1: Apply Access Wideners if this class is a target
-		if (TARGET_CLASSES.contains(name)) {
+		String internalName = name.replace('.', '/');
+		if (TARGET_CLASSES.contains(internalName)) {
 			try {
 				ClassReader reader = new ClassReader(classBytes);
 				ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
-				AccessWidenerClassVisitor visitor = new AccessWidenerClassVisitor(writer, name);
+				AccessWidenerClassVisitor visitor = new AccessWidenerClassVisitor(writer, internalName);
 				reader.accept(visitor, 0);
 				classBytes = writer.toByteArray();
 			} catch (Exception e) {

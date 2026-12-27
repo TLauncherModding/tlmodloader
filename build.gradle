@@ -49,7 +49,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    implementation group: 'tlauncher',
+    compileOnly group: 'tlauncher',
             name: 'original-TLauncher-2.9369',
             version: '2.9369'
 
@@ -60,7 +60,7 @@ dependencies {
     vineflower "org.vineflower:vineflower:1.11.1"
 
     implementation("net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7")
-    implementation("com.github.LlamaLad7:MixinExtras:0.2.2")
+    implementation("io.github.llamalad7:mixinextras-common:0.5.4")
     implementation("net.fabricmc:access-widener:2.1.0")
 
     compileOnly group: 'dependencies', name: 'annotations-2.40.4', version: '2.9369'
@@ -88,7 +88,7 @@ dependencies {
     compileOnly group: 'dependencies', name: 'eventstream-1.0.1', version: '2.9369'
     compileOnly group: 'dependencies', name: 'failureaccess-1.0.1', version: '2.9369'
     compileOnly group: 'dependencies', name: 'filters-2.0.235', version: '2.9369'
-    compileOnly group: 'dependencies', name: 'gson-2.13.2', version: '2.9369'
+    implementation 'com.google.code.gson:gson:2.13.2'
     compileOnly group: 'dependencies', name: 'guava-31.0.1-jre', version: '2.9369'
     compileOnly group: 'dependencies', name: 'guice-7.0.0', version: '2.9369'
     compileOnly group: 'dependencies', name: 'guice-assistedinject-7.0.0', version: '2.9369'
@@ -209,7 +209,7 @@ publishing {
 
             pom {
                 name = 'TLModLoader'
-                description = 'TLauncher ModLoader description'
+                description = 'Mod loader for TLauncher with Mixin, Access Widener, menu, and localization support.'
                 url = 'https://github.com/Asbestosstar/tlmodloader'
 
                 licenses {

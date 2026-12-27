@@ -3,7 +3,6 @@ package com.asbestosstar.tlmodloader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.util.Collection;
 import java.util.Collections;
 
@@ -30,10 +29,10 @@ public class TLMixinService extends MixinServiceAbstract
 		implements IClassProvider, IClassBytecodeProvider, ITransformerProvider, IClassTracker {
 
 	private static IMixinTransformer transformer;
-	private final ClassLoader targetClassLoader;
+	private final TLTransformingClassLoader targetClassLoader;
 
 	public TLMixinService() {
-		this.targetClassLoader = TLLaunchWrapper.class.getClassLoader();
+		this.targetClassLoader = TLLaunchWrapper.getTargetClassLoader();
 	}
 
 	@Override
@@ -58,10 +57,7 @@ public class TLMixinService extends MixinServiceAbstract
 	@Override
 	@Deprecated
 	public URL[] getClassPath() {
-		if (targetClassLoader instanceof URLClassLoader) {
-			return ((URLClassLoader) targetClassLoader).getURLs();
-		}
-		return new URL[0];
+		return targetClassLoader.getURLs();
 	}
 
 	@Override
@@ -103,7 +99,9 @@ public class TLMixinService extends MixinServiceAbstract
 
 		// Apply our pre-mixin transforms
 		String transformedName = name.replace('/', '.');
-		bytes = TLMixinBootstrap.applyPreMixinTransforms(transformedName, bytes);
+		if (runTransformers) {
+			bytes = TLMixinBootstrap.applyPreMixinTransforms(transformedName, bytes);
+		}
 
 		ClassReader reader = new ClassReader(bytes);
 		ClassNode node = new ClassNode();
@@ -113,11 +111,11 @@ public class TLMixinService extends MixinServiceAbstract
 
 	private byte[] getRawClassBytes(String name) throws IOException {
 		String resourcePath = name.replace('.', '/') + ".class";
-		InputStream is = targetClassLoader.getResourceAsStream(resourcePath);
-		if (is == null) {
+		URL resource = targetClassLoader.classResource(name, resourcePath);
+		if (resource == null) {
 			return null;
 		}
-		try (is) {
+		try (InputStream is = resource.openStream()) {
 			return is.readAllBytes();
 		}
 	}
@@ -152,12 +150,7 @@ public class TLMixinService extends MixinServiceAbstract
 
 	@Override
 	public boolean isClassLoaded(String className) {
-		try {
-			Class.forName(className, false, targetClassLoader);
-			return true;
-		} catch (ClassNotFoundException e) {
-			return false;
-		}
+		return TLLaunchWrapper.getTargetClassLoader().isDefined(className);
 	}
 
 	@Override
@@ -176,7 +169,7 @@ public class TLMixinService extends MixinServiceAbstract
 
 	@Override
 	public boolean isValid() {
-		return true;
+		return targetClassLoader != null;
 	}
 
 	@Override

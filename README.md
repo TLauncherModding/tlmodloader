@@ -362,3 +362,22 @@ build/libs/
 This project is released into the Public Domain under **The Unlicense**.
 
 You may use, modify, distribute, sell, sublicense, or incorporate this software into any project without restriction or attribution, although attribution is appreciated.
+## Launcher menu and localization
+
+TLModLoader adds **File → About TLauncher Modding** to the launcher via a built-in Mixin. The menu and dialog follow the launcher's language and ship with English (`en`), Spanish (`es`), and Russian (`ru`) translations.
+
+In your mod's `init()` entrypoint, register translations and then add an action:
+
+```java
+import com.asbestosstar.tlmodloader.api.TLLocalization;
+import com.asbestosstar.tlmodloader.api.TLMenu;
+import java.util.Map;
+
+// Inside init():
+TLLocalization.registerTranslations("en", Map.of("mymod:settings", "Mod settings"));
+TLLocalization.registerTranslations("es", Map.of("mymod:settings", "Ajustes del mod"));
+TLLocalization.registerTranslations("ru", Map.of("mymod:settings", "Настройки мода"));
+TLMenu.addFileItem("mymod:settings", "mymod:settings", MyMod::openSettings);
+```
+
+Use your own mod ID to namespace translation keys and unique menu item IDs. Menu actions run on the Swing event-dispatch thread. `TLLocalization.getLanguageCode()` returns the active language tag; `translate(key)` uses it, and `translate(language, key)` queries a specific tag. Lookup falls back from a regional tag (such as `es-MX`) to the base language, then English, then the untranslated key.
